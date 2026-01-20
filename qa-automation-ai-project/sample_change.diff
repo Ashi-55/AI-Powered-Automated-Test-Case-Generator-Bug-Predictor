@@ -1,0 +1,34 @@
+--- a/user_service.py
++++ b/user_service.py
+@@ -1,15 +1,25 @@
++import hashlib
++from datetime import datetime, timedelta
+ class UserService:
+     def __init__(self, db):
+         self.db = db
++        self.session_timeout = 30
+     
+-    def login(self, username, password):
+-        user = self.db.query(f"SELECT * FROM users WHERE username = '{username}'")
++    def login(self, username, password):
++        """Authenticate user and create session"""
++        if not username or not password:
++            raise ValueError("Username and password required")
++        
++        # Hash password securely
++        hashed_pwd = hashlib.sha256(password.encode()).hexdigest()
++        
++        # Use parameterized query to prevent SQL injection
++        user = self.db.query("SELECT * FROM users WHERE username = ? AND password_hash = ?", 
++                            (username, hashed_pwd))
+         
+         if user:
+-            return {'user_id': user.id, 'name': user.name}
++            session_token = self._create_session(user.id)
++            return {'user_id': user.id, 'name': user.name, 'session': session_token}
+         
+-        return None
++        return {'error': 'Invalid credentials'}
+     
+     def logout(self, user_id):
+         self.db.delete(f"DELETE FROM sessions WHERE user_id = {user_id}")
